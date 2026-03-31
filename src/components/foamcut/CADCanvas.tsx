@@ -4,7 +4,7 @@ import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { CADEntity, DrawingTool, Point2D, Layer, CADProfile } from './CADTypes';
 import {
   worldToScreen, screenToWorld, hitTest, applyLineStyle,
-  snapToGrid, snapToEntityEndpoints, snapToEntityMidpoints,
+  snapToGrid as snapToGridFn, snapToEntityEndpoints, snapToEntityMidpoints,
   snapToEntityCenters, snapToNearestEntity, getEntityBounds, distanceBetween,
 } from '@/lib/cad-utils';
 import { generateId } from '@/lib/cad-utils';
@@ -79,7 +79,7 @@ export default function CADCanvas({
 
     // Grid snap
     if (snapToGrid) {
-      const gridSnap = snapToGrid(worldPoint, gridSize);
+      const gridSnap = snapToGridFn(worldPoint, gridSize);
       if (snapMode === 'grid' || distanceBetween(worldPoint, gridSnap.point) < gridSize * 0.5) {
         snapPoint = gridSnap.point;
         snapLabel = gridSnap.type;

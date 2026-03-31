@@ -60,25 +60,55 @@ export default function HomePage() {
     fileInputRef.current?.click();
   }, []);
 
+  const importDXFContent = useCallback((content: string) => {
+    try {
+      const { entities, layers: importedLayers } = parseDXF(content);
+      if (importedLayers.length > 0) {
+        // Add new layers that don't exist yet
+        const existingIds = new Set(cad.state.leftProfile.layers.map(l => l.id));
+        for (const layer of importedLayers) {
+          if (!existingIds.has(layer.id)) {
+            cad.addLayer(layer);
+            existingIds.add(layer.id);
+          }
+        }
+      }
+      if (entities.length > 0) {
+        cad.addEntities(entities);
+      }
+    } catch (err) {
+      console.error('DXF import error:', err);
+    }
+  }, [cad]);
+
   const handleFileImport = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = (evt) => {
-      try {
-        const content = evt.target?.result as string;
-        const { entities } = parseDXF(content);
-        if (entities.length > 0) {
-          cad.addEntities(entities);
+      const content = evt.target?.result as string;
+      if (file.name.toLowerCase().endsWith('.json')) {
+        try {
+          const data = JSON.parse(content);
+          if (data.left) {
+            for (const layer of data.left.layers || []) {
+              cad.addLayer(layer);
+            }
+            cad.loadProfile('xy', data.left.entities || []);
+          }
+          if (data.right) {
+            cad.loadProfile('uv', data.right.entities || []);
+          }
+        } catch (err) {
+          console.error('JSON import error:', err);
         }
-      } catch (err) {
-        console.error('DXF import error:', err);
+      } else {
+        importDXFContent(content);
       }
     };
     reader.readAsText(file);
     e.target.value = '';
-  }, [cad]);
+  }, [cad, importDXFContent]);
 
   const handleSave = useCallback(() => {
     // Save as JSON to local storage
@@ -118,20 +148,13 @@ export default function HomePage() {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (evt) => {
-        try {
-          const content = evt.target?.result as string;
-          const { entities } = parseDXF(content);
-          if (entities.length > 0) {
-            cad.addEntities(entities);
-          }
-        } catch (err) {
-          console.error('DXF import error:', err);
-        }
+        const content = evt.target?.result as string;
+        importDXFContent(content);
       };
       reader.readAsText(file);
     };
     input.click();
-  }, [cad]);
+  }, [importDXFContent]);
 
   const handleSwitchProfile = useCallback((p: ProfileType) => {
     cad.setActiveProfile(p);
